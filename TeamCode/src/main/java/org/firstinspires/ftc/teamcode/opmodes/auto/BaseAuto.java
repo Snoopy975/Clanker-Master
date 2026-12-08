@@ -10,13 +10,13 @@ import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
-import org.firstinspires.ftc.teamcode.Robot;
+import org.firstinspires.ftc.teamcode.MachineKingsRobot;
+import org.firstinspires.ftc.teamcode.mechanisms.Prism;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 import java.util.ArrayList;
 import java.util.List;
 
-import dev.nextftc.robot.opmode.NextAutonomous;
 import dev.nextftc.robot.opmode.NextOpMode;
 
 public abstract class BaseAuto extends NextOpMode {
@@ -82,7 +82,7 @@ public abstract class BaseAuto extends NextOpMode {
     public static int SHOTS_PER_CYCLE = 4;
     public static double FIRE_TIMEOUT_S = 6.0;
 
-    private final Robot robot;
+    private final MachineKingsRobot robot;
     private Follower follower;
     private final PoseFactory rad = PoseFactory.radians();
     private final PoseFactory deg = PoseFactory.degrees();
@@ -108,8 +108,10 @@ public abstract class BaseAuto extends NextOpMode {
     // What this auto collects (scoops are always on), fixed by each preset auto in its constructor.
     private boolean garden, flowerPit, flowerAud;
 
+    protected Prism prism;
+
     /** Choices are fixed per preset auto (see the presets package). */
-    protected BaseAuto(Robot robot, boolean red, boolean audience,
+    protected BaseAuto(MachineKingsRobot robot, boolean red, boolean audience,
                        boolean garden, boolean flowerPit, boolean flowerAud) {
         super(robot);
         this.robot = robot;
@@ -127,6 +129,9 @@ public abstract class BaseAuto extends NextOpMode {
         follower.setPose(paths.startPose(audience));
         upTop = red;      // try the AUDIENCE-side cell first (bottom; folds to "top" in the blue layout for red); no tag -> pit side
         follower.update();
+
+        // Initialize Prism LED for alliance idle snake
+        prism = new Prism(hardwareMap, "prism", 54, red ? Prism.Alliance.RED : Prism.Alliance.BLUE);
 
         // Only lock onto our own alliance's tags (red 30-37, blue 38-45), never the opponent's hive.
         robot.turret.setTagIdRange(red ? 30 : 38, red ? 37 : 45);
@@ -163,6 +168,10 @@ public abstract class BaseAuto extends NextOpMode {
         follower.update();
         if (robot.turret.isTagVisible()) tagSeenTimer.reset();
 
+        if (prism != null) {
+            prism.periodic();
+        }
+
         Pose p = follower.pose();
         log("Pose", String.format("x=%.1f y=%.1f h=%.0f deg", p.x(), p.y(), Math.toDegrees(p.heading())));
         log("Turret", robot.turret.getState() + (robot.turret.isTagVisible()
@@ -171,7 +180,7 @@ public abstract class BaseAuto extends NextOpMode {
         log("Goal dist by pose (in)", String.format("%.1f", distToGoal(p)));
         log("Options", "garden=" + garden + " flowerPit=" + flowerPit + " flowerAud=" + flowerAud + " (scoops always on)");
         log("Shots", shots);
-        log("Intake", robot.Intake.getCount() + "/" + robot.Intake.CAPACITY);
+        log("Intake Power", String.format("%.1f", robot.Intake.getThrottle()));
     }
 
     @Override
@@ -190,7 +199,7 @@ public abstract class BaseAuto extends NextOpMode {
 
     private Command fireCycle() {
         List<Command> steps = new ArrayList<>();
-        steps.add(robot.Intake.stop());
+        steps.add(robot.Intake.stopCommand());
         steps.add(Commands.instant(() -> {
             shots = 0;
             wasReady = false;
@@ -205,7 +214,6 @@ public abstract class BaseAuto extends NextOpMode {
         steps.add(Commands.instant(() -> {
             robot.flywheel.stop();
             flyCmd = 0;
-            robot.Intake.resetCount();                            // shots also trip the beam break
         }));
         return Groups.sequential(steps.toArray(new Command[0]));
     }
@@ -229,8 +237,8 @@ public abstract class BaseAuto extends NextOpMode {
                 Commands.conditional(() -> fireOk,
                         Groups.sequential(
                                 Commands.instant(() -> feedTimer.reset()),
-                                robot.Intake.run().until(() -> feedTimer.seconds() >= FEED_TIME_S),
-                                robot.Intake.stop(),
+                                robot.Intake.runCommand().until(() -> feedTimer.seconds() >= FEED_TIME_S),
+                                robot.Intake.stopCommand(),
                                 Commands.instant(() -> { shots++; feedTimer.reset(); }),
                                 // let the flywheel recover before the next piece
                                 Commands.infinite(() -> { }).until(() -> feedTimer.seconds() >= FEED_GAP_S)),
@@ -327,19 +335,18 @@ public abstract class BaseAuto extends NextOpMode {
                 Commands.instant(() -> {
                     robot.flywheel.stop();
                     flyCmd = 0;
-                    robot.Intake.resetCount();
                     pickupDone = false;
                 }),
-                // intake runs the whole way; the drive finishes the line (or stops early if full)
+                // intake runs the whole way; the drive finishes the line
                 Groups.parallel(
-                        robot.Intake.run().until(() -> pickupDone || pickupAbort()),
+                        robot.Intake.runCommand().until(() -> pickupDone || pickupAbort()),
                         Groups.sequential(
                                 Commands.lazy(() -> followTo(a.start)).until(this::pickupAbort),
                                 Commands.lazy(() -> PedroCommands.follow(follower, a.path.get())).until(this::pickupAbort),
                                 Commands.instant(() -> pickupDone = true))));
     }
 
-    private boolean pickupAbort() { return robot.Intake.isFull() || !timeOk(); }
+    private boolean pickupAbort() { return !timeOk(); }
 
     // ------------------------------------------------------------------ pose helpers
 

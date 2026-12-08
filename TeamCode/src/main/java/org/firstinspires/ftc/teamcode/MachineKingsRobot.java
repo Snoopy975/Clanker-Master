@@ -10,7 +10,7 @@ import java.util.Set;
 import dev.nextftc.robot.Mechanism;
 import dev.nextftc.robot.NextRobot;
 
-public class Robot implements NextRobot {
+public class MachineKingsRobot implements NextRobot {
 
     public final Drive drive = new Drive();
     public final Intake Intake = new Intake();

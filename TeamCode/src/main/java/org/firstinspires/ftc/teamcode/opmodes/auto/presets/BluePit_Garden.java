@@ -1,13 +1,13 @@
 package org.firstinspires.ftc.teamcode.opmodes.auto.presets;
 
-import org.firstinspires.ftc.teamcode.Robot;
+import org.firstinspires.ftc.teamcode.MachineKingsRobot;
 import org.firstinspires.ftc.teamcode.opmodes.auto.BaseAuto;
 
 import dev.nextftc.robot.opmode.NextAutonomous;
 
 @NextAutonomous(name = "Blue Pit Start | Garden + Scoops", group = "Blue Pit Start")
 public class BluePit_Garden extends BaseAuto {
-    public BluePit_Garden(Robot robot) {
+    public BluePit_Garden(MachineKingsRobot robot) {
         super(robot, false, false, true, false, false);
     }
 }

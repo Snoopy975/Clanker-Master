@@ -6,39 +6,48 @@ import org.firstinspires.ftc.teamcode.data.Config;
 
 import dev.nextftc.hardware.RobotController;
 import dev.nextftc.hardware.actuators.NextMotor;
-import dev.nextftc.hardware.sensors.NextDigitalSensor;
 import dev.nextftc.robot.Mechanism;
 
 public class Intake implements Mechanism {
-    NextMotor motor = new NextMotor(RobotController.controlHub(), Config.intake);
-    NextDigitalSensor beamBreak = new NextDigitalSensor(RobotController.controlHub(), Config.intakeSensor);
+    public final NextMotor motor = new NextMotor(RobotController.controlHub(), Config.intake);
 
-    public static int CAPACITY = 4;
-    private int count = 0;
-    private boolean wasTriggered = false;
+    private double throttle = 0;
 
-    @Override
-    public void periodic() {
-        boolean raw = beamBreak.getRawState();
-        boolean triggered = beamBreak.isTriggered();
-        if (triggered && !wasTriggered) count++; // one piece per clear -> blocked edge
-        wasTriggered = triggered;
+    public void setThrottle(double t) {
+        throttle = t;
+        motor.setThrottle(t);
     }
 
-    public int getCount() { return count; }
-    public void resetCount() { count = 0; }
-    public boolean isFull() { return count >= CAPACITY; }
-
-    /** Immediate stop (for OpMode end, where no command will run again). */
-    public void halt() { motor.setThrottle(0); }
-
-    public Command run() {
-        return infinite(() -> motor.setThrottle(1.0));
+    public double getThrottle() {
+        return throttle;
     }
-    public Command out(){
-        return instant(() -> motor.setThrottle(-1.0));
+
+    public void run() {
+        setThrottle(1.0);
     }
-    public Command stop(){
-        return instant(() -> motor.setThrottle(0));
+
+    public void out() {
+        setThrottle(-1.0);
+    }
+
+    public void stop() {
+        setThrottle(0);
+    }
+
+    /** Immediate stop. */
+    public void halt() {
+        stop();
+    }
+
+    public Command runCommand() {
+        return infinite(() -> setThrottle(1.0));
+    }
+
+    public Command outCommand() {
+        return instant(() -> setThrottle(-1.0));
+    }
+
+    public Command stopCommand() {
+        return instant(() -> setThrottle(0));
     }
 }
